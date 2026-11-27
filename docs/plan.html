@@ -1,0 +1,211 @@
+<title>Unbroken</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* layout: one reading column with a right-hand (RTL) section rail; tables scroll inside their own box */
+  :root {
+    --bg: #f6f7f4;
+    --surface: #ffffff;
+    --ink: #14213a;
+    --muted: #586174;
+    --line: #dde1e6;
+    --accent: #1d7a5f;       /* proof / passed */
+    --risk: #a3324e;         /* cheating / fail */
+    --warn: #9a6a12;
+    --chip: #e9efe9;
+    --code-bg: #eef1f4;
+    --f-text: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10151d; --surface: #171e29; --ink: #e8ecf2; --muted: #9aa5b6; --line: #2a3442;
+      --accent: #4cc49c; --risk: #ec7d97; --warn: #e2b15a; --chip: #1d2a26; --code-bg: #1e2733; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10151d; --surface: #171e29; --ink: #e8ecf2; --muted: #9aa5b6; --line: #2a3442;
+    --accent: #4cc49c; --risk: #ec7d97; --warn: #e2b15a; --chip: #1d2a26; --code-bg: #1e2733; color-scheme: dark;
+  }
+  body { background: var(--bg); color: var(--ink); font-family: var(--f-text); font-size: 16px; line-height: 1.9; }
+  .wrap { max-width: 860px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  [dir="rtl"] { text-align: right; }
+  .ltr, code { direction: ltr; unicode-bidi: isolate; }
+  code { font-family: var(--f-mono); font-size: 0.82em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+  header .eyebrow { font-size: 13px; color: var(--muted); letter-spacing: 0.02em; }
+  h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 800; line-height: 1.25; margin: 6px 0 10px; text-wrap: balance; }
+  h1 .en { font-family: var(--f-mono); font-weight: 500; font-size: 0.5em; color: var(--accent); margin-inline-start: 10px; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 62ch; margin: 0 0 26px; }
+  h2 { font-size: 24px; font-weight: 800; margin: 52px 0 10px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; text-wrap: balance; }
+  h2 .n { font-family: var(--f-mono); font-size: 14px; color: var(--accent); font-weight: 500; }
+  h3 { font-size: 18px; font-weight: 700; margin: 22px 0 6px; }
+  p { margin: 0 0 12px; max-width: 70ch; }
+  ul { margin: 0 0 14px; padding-inline-start: 22px; }
+  li { margin-bottom: 6px; }
+  li::marker { color: var(--accent); }
+  .tldr { background: var(--surface); border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); padding: 18px 22px; border-radius: 6px; }
+  .tldr b { color: var(--accent); }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 14px 0 6px; }
+  .rule { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; min-width: 0; }
+  .rule .k { font-family: var(--f-mono); font-size: 12px; color: var(--accent); }
+  .rule b { display: block; font-size: 16px; margin: 2px 0 4px; }
+  .rule p { font-size: 14px; color: var(--muted); margin: 0; line-height: 1.8; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 16px 0 10px; }
+  .stage { padding: 14px 14px 12px; border: 1px solid var(--line); background: var(--surface); min-width: 0; position: relative; }
+  .stage + .stage { border-inline-start: none; }
+  .stage .s { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+  .stage b { display: block; font-size: 17px; margin: 2px 0 6px; }
+  .stage p { font-size: 14px; margin: 0; line-height: 1.8; }
+  .stage.fund { background: var(--chip); }
+  @media (max-width: 720px) { .flow { grid-template-columns: 1fr 1fr; } .stage:nth-child(3) { border-inline-start: 1px solid var(--line); } .stage:nth-child(n+3) { border-top: none; } }
+  @media (max-width: 440px) { .flow { grid-template-columns: 1fr; } .stage + .stage { border-inline-start: 1px solid var(--line); border-top: none; } }
+  .tbl { overflow-x: auto; margin: 10px 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.75; }
+  th { text-align: right; font-size: 13px; color: var(--muted); font-weight: 500; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { font-weight: 700; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 9px; border-radius: 999px; line-height: 1.9; white-space: nowrap; }
+  .ok { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .part { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .open { color: var(--risk); background: color-mix(in srgb, var(--risk) 12%, transparent); }
+  .note { font-size: 14px; color: var(--muted); }
+  .q { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px; margin: 10px 0; }
+  .q b { color: var(--risk); }
+  .days { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .days > div { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px; min-width: 0; }
+  .days h3 { margin-top: 0; }
+  footer { margin-top: 60px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap" dir="rtl">
+  <header>
+    <div class="eyebrow">طرح اولیه · ۲۷ نوامبر ۲۰۲۶ · پروژه‌ی جدید از صفر · Primus zkTLS · BNB Chain · <span class="ltr">unbroken.trade</span></div>
+    <h1>Unbroken <span class="en">Every day proven. Capital earned.</span></h1>
+    <p class="lede">پراپ‌فرمی روی زنجیره که تریدر رو با معامله روی حساب بایننس خودش می‌سنجه، فقط عملکرد بعد از ثبت‌نام رو حساب می‌کنه، و به کسی که چالش رو پاس کنه از یک vault سرمایه واقعی می‌ده.</p>
+  </header>
+
+  <div class="tldr">
+    <p><b>خلاصه.</b> اثبات یک عدد از حساب بایننس با zkTLS کافی نیست، چون تریدر می‌تونه <b>گلچین</b> کنه: بهترین حساب، بهترین بازه، بهترین لحظه. Unbroken این رو با یک قاعده‌ی ساده حل می‌کنه: اول تعهد، بعد اثبات پیوسته‌ی همه‌ی روزها، و <b>سرمایه فقط بعد از پاس</b>.</p>
+    <p style="margin:0">پروژه از صفر نوشته می‌شه: قراردادها، verifier، پارسر داده، اپ و signer همه جدیدن.</p>
+  </div>
+
+  <h2><span class="n">01</span>مسئله</h2>
+  <p>بازار سیگنال‌فروشی، کپی‌ترید و پراپ‌فرم‌ها روی اسکرین‌شات و «اعتماد کن» می‌چرخه. پراپ‌فرم‌های فعلی (مثل FTMO) این رو با حساب دمو در پلتفرم خودشون حل می‌کنن، که یعنی تریدر باید از ابزار و بازار خودش جدا بشه و فرم هم کل داده رو می‌بینه.</p>
+  <p>zkTLS ثابت می‌کنه داده‌ای که بایننس برگردونده واقعیه، ولی ثابت نمی‌کنه <b>کامله</b>. سه راه گلچین باز می‌مونه:</p>
+  <ul>
+    <li><b>گلچین حساب:</b> پنج حساب داشته باش، فقط برنده رو نشون بده.</li>
+    <li><b>گلچین بازه:</b> بهترین ۳۰ روز سال رو اثبات کن.</li>
+    <li><b>گلچین لحظه:</b> اثبات رو درست سر قله‌ی موجودی بگیر، و روزهای بد رو اثبات نکن.</li>
+  </ul>
+
+  <h2><span class="n">02</span>ایده در چهار قانون</h2>
+  <div class="rules">
+    <div class="rule"><span class="k">commit-first</span><b>اول تعهد</b><p>حساب قبل از شروع ثبت می‌شه. هر چی قبلش بوده، هر چقدر هم خوب، حساب نمی‌شه.</p></div>
+    <div class="rule"><span class="k">every window</span><b>همه‌ی روزها</b><p>هر روز چالش باید اثبات بشه. روزی که اثبات نشه یعنی چالش رد شده.</p></div>
+    <div class="rule"><span class="k">one account ↔ one wallet</span><b>یک حساب، یک کیف پول</b><p>یک nullifier از هش uid بایننس: هر حساب فقط به یک کیف پول وصل می‌شه و uid خام هیچ‌وقت روی زنجیره نمی‌ره.</p></div>
+    <div class="rule"><span class="k">capital follows proof</span><b>سرمایه پشت اثبات</b><p>پاس کردن یعنی دسترسی به سرمایه‌ی vault، با سقف ضرری که قرارداد خودش اجرا می‌کنه.</p></div>
+  </div>
+
+  <h2><span class="n">03</span>جریان کار</h2>
+  <div class="flow">
+    <div class="stage"><span class="s">مرحله ۱</span><b>ثبت</b><p>اثبات مالکیت حساب و موجودی شروع، nullifier، پرداخت ورودیه، انتخاب پلن چالش.</p></div>
+    <div class="stage"><span class="s">مرحله ۲</span><b>چالش</b><p>مثلاً ۳۰ روز. هر روز یک اثبات از اسنپ‌شات روزانه‌ی بایننس. قرارداد قوانین رو لحظه‌ای چک می‌کنه.</p></div>
+    <div class="stage"><span class="s">مرحله ۳</span><b>پاس یا رد</b><p>هدف سود رسید و هیچ سقف ضرری شکسته نشد: پاس. یک روز جا افتاد یا سقف شکست: رد.</p></div>
+    <div class="stage fund"><span class="s">مرحله ۴</span><b>سرمایه</b><p>vault سرمایه رو به یک حساب ریسک روی زنجیره می‌ده. تریدر از اونجا روی perp DEX معامله می‌کنه و سود تقسیم می‌شه.</p></div>
+  </div>
+  <p class="note">نمونه‌ی قوانین چالش (مثل پراپ‌فرم‌های رایج، قابل تنظیم در هر پلن): هدف سود ۸٪، سقف ضرر روزانه ۵٪، سقف ضرر کل ۱۰٪، حداقل ۵ روز معامله.</p>
+
+  <h3>چرا اسنپ‌شات روزانه‌ی بایننس</h3>
+  <p>بایننس هر روز در ساعت ثابت UTC یک اسنپ‌شات از موجودی حساب می‌گیره و تا حدود یک ماه نگهش می‌داره (<code>GET /sapi/v1/accountSnapshot</code>). این دو مزیت بزرگ داره:</p>
+  <ul>
+    <li><b>گلچین لحظه غیرممکن می‌شه:</b> عدد هر روز رو بایننس در یک ساعت ثابت ثبت کرده، نه تریدر.</li>
+    <li><b>لازم نیست تریدر هر روز آنلاین باشه:</b> می‌تونه هفته‌ای یک بار، با یک جلسه zkTLS، اسنپ‌شات‌های ۷ روز گذشته رو یکجا اثبات کنه. قرارداد فقط پیوسته بودن روزها رو چک می‌کنه.</li>
+  </ul>
+  <p class="note">این endpoint با API key امضا می‌شه، نه با session وب. پس یا باید Primus درخواست امضاشده‌ی API رو پشتیبانی کنه، یا معادل وبی‌ش پیدا بشه. این اولین سؤال برای تیم Primus‌ه (بخش ۰۸).</p>
+
+  <h2><span class="n">04</span>جلوی هر نوع تقلب چی هست</h2>
+  <div class="tbl"><table>
+    <tr><th>تقلب</th><th>دفاع</th><th>وضعیت</th></tr>
+    <tr><td>گلچین بازه</td><td>فقط روزهای بعد از ثبت حساب می‌شن؛ شروع چالش زمانِ ثبت روی زنجیره‌ست.</td><td><span class="pill ok">حل شده</span></td></tr>
+    <tr><td>پنهان کردن روز بد</td><td>همه‌ی روزها پیوسته لازم‌اند؛ روزِ اثبات‌نشده یعنی رد.</td><td><span class="pill ok">حل شده</span></td></tr>
+    <tr><td>انتخاب لحظه‌ی اثبات</td><td>عدد روزانه از اسنپ‌شات ساعت‌ثابت بایننس می‌آد، نه از لحظه‌ی دلخواه تریدر.</td><td><span class="pill ok">حل شده</span></td></tr>
+    <tr><td>واریز برای پوشاندن ضرر</td><td>بازده از PnL خالص حساب می‌شه، یا اثبات تاریخچه‌ی انتقال‌ها که در دوره‌ی چالش واریزی نبوده.</td><td><span class="pill part">طراحی دقیق لازم</span></td></tr>
+    <tr><td>یک حساب، چند کیف پول</td><td>nullifier <code>keccak256(source, SHA256(uid))</code>؛ یک حساب فقط یک چالش فعال.</td><td><span class="pill ok">حل شده</span></td></tr>
+    <tr><td>چند حساب، یک برنده</td><td>هر چالش ورودیه داره، پس امتحان کردن پنج حساب پنج برابر هزینه داره؛ و در مرحله‌ی سرمایه، سقف ضرر روی زنجیره برنده‌ی شانسی رو سریع بیرون می‌کنه. این همون اقتصاد پراپ‌فرم‌های امروزه.</td><td><span class="pill part">با اقتصاد کنترل می‌شه</span></td></tr>
+    <tr><td>ساب‌اکانت‌های بایننس</td><td>یک نفر می‌تونه چند uid داشته باشه. گزینه‌ها: فقط حساب اصلی (اثبات master بودن)، یا nullifier روی هویت KYC به‌جای uid.</td><td><span class="pill open">سؤال باز</span></td></tr>
+    <tr><td>کس دیگه‌ای معامله کنه</td><td>جلوش گرفته نمی‌شه و لازم هم نیست: چیزی که سرمایه می‌گیره مهارت حسابه، و در مرحله‌ی سرمایه هم کنترل ریسک روی زنجیره‌ست.</td><td><span class="pill ok">خارج از تهدید</span></td></tr>
+  </table></div>
+
+  <h2><span class="n">05</span>مرحله‌ی سرمایه: پول کجا معامله می‌شه</h2>
+  <p>سرمایه‌ی vault به حساب بایننس تریدر نمی‌ره، چون از اون لحظه کنترلی روش نمی‌مونه. به‌جاش هر تریدر پاس‌شده یک <b>حساب ریسک</b> روی زنجیره می‌گیره که پول رو نگه می‌داره و فقط اجازه‌ی کارهای مشخص رو می‌ده:</p>
+  <ul>
+    <li>فقط بازارهای مجاز روی یک perp DEX مشخص (برای MVP یک perp ساده‌ی دمو که خودمون می‌نویسیم؛ بعداً یک DEX واقعی روی BNB Chain).</li>
+    <li>سقف اهرم و سقف اندازه‌ی پوزیشن.</li>
+    <li><b>کلید قطع خودکار:</b> اگه ارزش حساب از سقف ضرر پایین‌تر بره، هر کسی می‌تونه <code>halt()</code> رو صدا بزنه، پوزیشن‌ها بسته می‌شن و پاداش کوچکی می‌گیره.</li>
+    <li>تریدر با یک session key محدود معامله می‌کنه و هیچ‌وقت نمی‌تونه پول رو برداشت کنه.</li>
+  </ul>
+  <p>این یعنی اثبات zkTLS فقط برای «ورود» لازمه؛ بعد از پاس، همه‌چیز روی زنجیره و قابل بازبینیه.</p>
+
+  <h2><span class="n">06</span>قراردادها</h2>
+  <div class="tbl"><table>
+    <tr><th>قرارداد</th><th>کار</th></tr>
+    <tr><td><code>ChallengeRegistry</code></td><td>ثبت حساب، nullifier، ورودیه، پلن‌ها، وضعیت هر چالش (فعال، پاس، رد).</td></tr>
+    <tr><td><code>WindowVerifier</code></td><td>اثبات هر روز رو چک می‌کنه: امضای attestor، endpoint و مسیرهای JSON، این‌که داده دقیقاً همون کلیدهای لازم رو داره، تاریخ اسنپ‌شات و پیوستگی روزها. بعد عدد روز رو ثبت می‌کنه.</td></tr>
+    <tr><td><code>RulesEngine</code></td><td>هدف سود، سقف ضرر روزانه و کل، حداقل روز، پیوستگی؛ رویداد <code>Passed</code> یا <code>Failed</code>.</td></tr>
+    <tr><td><code>FundingVault</code></td><td>ERC-4626. سرمایه‌گذارها USDT می‌ذارن؛ vault به تریدرهای پاس‌شده سرمایه تخصیص می‌ده؛ high-water mark و تقسیم سود.</td></tr>
+    <tr><td><code>RiskAccount</code></td><td>هر تریدر یکی. بازارهای مجاز، سقف اهرم، <code>halt()</code>، session key.</td></tr>
+    <tr><td><code>Timelock</code></td><td>تغییر پلن‌ها و verifier با تأخیر ۴۸ ساعته.</td></tr>
+  </table></div>
+
+  <h2><span class="n">07</span>اقتصاد (عددها فقط نمونه‌اند)</h2>
+  <ul>
+    <li><b>ورودیه‌ی چالش:</b> مثلاً ۱٪ اندازه‌ی سرمایه‌ی هدف. بخشی به vault می‌ره به‌عنوان سپر ضرر سرمایه‌گذارها.</li>
+    <li><b>تقسیم سود در مرحله‌ی سرمایه:</b> مثلاً ۷۰٪ تریدر، ۲۵٪ سرمایه‌گذارهای vault، ۵٪ پروتکل؛ فقط بالای high-water mark.</li>
+    <li><b>چرا سرمایه‌گذار پول می‌ذاره:</b> سود از تریدرهایی که با داده‌ی واقعی و آینده‌نگر سنجیده شدن، با سقف ضرری که قرارداد اجرا می‌کنه، به‌علاوه‌ی درآمد ورودیه‌ها.</li>
+  </ul>
+
+  <h2><span class="n">08</span>سؤال‌های باز و ریسک‌ها</h2>
+  <div class="q"><b>۱. داده.</b> آیا Primus اسنپ‌شات روزانه (<code>/sapi/v1/accountSnapshot</code>) یا تاریخچه‌ی درآمد فیوچرز (<code>/fapi/v1/income</code>) رو با درخواست امضاشده‌ی API پشتیبانی می‌کنه؟ اگه نه، کدوم صفحه‌ی وب بایننس همین عدد رو با زمان ثابت نشون می‌ده؟ قبل از هر خط کد باید جواب داده بشه.</div>
+  <div class="q"><b>۲. ساب‌اکانت‌ها.</b> nullifier روی uid کافی نیست اگه یک نفر چند ساب‌اکانت بسازه. باید دید اثبات «حساب اصلی» یا هش هویت KYC ممکنه یا نه.</div>
+  <div class="q"><b>۳. حقوقی.</b> vaultی که پول مردم رو به تریدر می‌ده در خیلی از کشورها مدیریت سرمایه حساب می‌شه. برای تست‌نت و هکاتون مشکلی نیست؛ برای mainnet مشاوره‌ی حقوقی لازمه.</div>
+  <div class="q"><b>۴. نقدشوندگی DEX.</b> مرحله‌ی سرمایه به یک perp DEX با نقدشوندگی کافی روی BNB Chain نیاز داره؛ برای MVP یک perp دموی ساده کافیه.</div>
+  <div class="q"><b>۵. قوانین بایننس.</b> تریدر فقط داده‌ی حساب خودش رو اثبات می‌کنه و حساب رو به کسی نمی‌ده؛ با این حال شرایط استفاده‌ی بایننس درباره‌ی استفاده از داده‌ی حساب باید بررسی بشه.</div>
+
+  <h2><span class="n">09</span>MVP برای هکاتون (دو هفته)</h2>
+  <div class="days">
+    <div>
+      <h3>هفته‌ی ۱: اثبات و چالش</h3>
+      <ul>
+        <li>پیدا کردن و تست template داده با Primus (سؤال ۱)</li>
+        <li><code>ChallengeRegistry</code>، <code>WindowVerifier</code>، <code>RulesEngine</code> روی BSC testnet</li>
+        <li>پنجره‌ی ۱ ساعته به‌جای ۱ روز برای دموی سریع</li>
+        <li>تست‌ها: گلچین بازه، روز جاافتاده، کلید تکراری، کیف پول دوم</li>
+      </ul>
+    </div>
+    <div>
+      <h3>هفته‌ی ۲: سرمایه و اپ</h3>
+      <ul>
+        <li><code>FundingVault</code>، <code>RiskAccount</code> و یک perp دموی ساده</li>
+        <li>اپ: ثبت، داشبورد چالش با نمودار موجودی و لینک هر اثبات، صفحه‌ی vault</li>
+        <li>دموی کامل: ثبت ← سه پنجره‌ی اثبات‌شده ← پاس ← سرمایه ← <code>halt()</code> بعد از ضرر</li>
+        <li>README، ویدیوی دمو و سند ارسال</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">خارج از MVP: DEX واقعی، mainnet، اکسچنج‌های دیگه، توکن.</p>
+
+  <h2><span class="n">10</span>چرا برای Primus جذابه</h2>
+  <ul>
+    <li>کاربرد تازه‌ای از zkTLS نشون می‌ده: نه فقط «این داده واقعیه»، بلکه «این داده کامل و پیوسته‌ست»، که محدودیت شناخته‌شده‌ی zkTLS رو با طراحی پروتکل جبران می‌کنه.</li>
+    <li>مستقیم روی template‌های بایننس و BNB Chain سواره، همون جایی که Primus فعاله.</li>
+    <li>مسیر درآمد واقعی داره (ورودیه‌ی چالش و تقسیم سود)، نه فقط یک دموی فنی.</li>
+  </ul>
+
+  <footer>
+    عددهای اقتصادی و قوانین چالش نمونه‌اند. endpointهای بایننس هنوز با Primus تست نشدن. مستندات Primus: <a href="https://docs.primuslabs.xyz">docs.primuslabs.xyz</a>.
+  </footer>
+</div>

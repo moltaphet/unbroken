@@ -1,0 +1,14 @@
+{
+  "name": "@unbroken/spike",
+  "private": true,
+  "description": "Checks that Primus zkTLS can prove a Binance daily futures snapshot and the account uid in one attestation.",
+  "type": "module",
+  "scripts": {
+    "peek": "node peek.js",
+    "prove": "node prove.js"
+  },
+  "dependencies": {
+    "@primuslabs/zktls-core-sdk": "0.3.8",
+    "dotenv": "16.4.5"
+  }
+}
