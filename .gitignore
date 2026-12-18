@@ -8,3 +8,4 @@ artifacts/
 coverage/
 .DS_Store
 spike/out/
+**/out/

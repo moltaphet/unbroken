@@ -1,0 +1,4 @@
+node_modules/
+dist/
+src/abi.json
+public/deployment.json
