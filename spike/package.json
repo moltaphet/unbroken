@@ -4,6 +4,7 @@
   "description": "Checks that Primus zkTLS can prove a Binance daily futures snapshot and the account uid in one attestation.",
   "type": "module",
   "scripts": {
+    "test": "node --test",
     "peek": "node peek.js",
     "prove": "node prove.js"
   },

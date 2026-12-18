@@ -1,0 +1,35 @@
+# Unbroken contracts
+
+Foundry project. Solidity 0.8.30, EVM `shanghai` (BNB Chain).
+
+```bash
+forge install foundry-rs/forge-std@v1.18.0 --no-git   # lib/ is not committed
+forge test
+```
+
+| file | what it does |
+|---|---|
+| `src/AccountProof.sol` | Recomputes Primus's attestation hash, checks the attestor's signature, pins every signed field, and parses `accountValue` and `time` from `data`. |
+| `src/Challenge.sol` | One challenge per account: bond, start, loss proven by anyone (paid from the bond), pass with a 48 h dispute window, expiry, cancel. |
+| `src/BondedVault.sol` | LP capital for traders who passed. The trader's bond takes the first loss; profit split 70 / 25 / 5. The constructor refuses a bond below `(1 − vault share) × (loss + gap)`. |
+| `src/IVenue.sol` | Where funded capital is traded. **Trusted**: it holds the capital and reports equity. |
+| `test/AccountProof.t.sol` | Includes a **real** Primus signature (public BSC testnet tx `0x661c…d4d8`) that our hash must recover to the production attestor `0x5Ed3…c14d`. |
+| `test/BondedVault.t.sol` | Loss ordering, profit split, LP pricing during a loss, and the plan's property: a trader with no skill costs the vault nothing on average (fuzzed over loss, gap, vault share and target). |
+| `test/Challenge.t.sol` | The flow and the attacks: copied proofs, other accounts, proofs from before the start or after the pass, late loss proofs. |
+
+## Not proven yet
+
+- **No real attestation of the Hyperliquid POST request has been made.** Test attestations are
+  signed by a test key in the shape the spike expects. The real text of `header`, `body`,
+  `attConditions` and `additionParams` is unknown until `spike/hyperliquid/prove.js` runs.
+  Conditions and params are therefore deployment parameters.
+- **Deposits are not detected.** A deposit during the challenge could fake reaching the target,
+  so a pass from this contract must not release capital until deposit proofs exist.
+- A drawdown nobody proves at the moment it happens is not seen.
+- **Capital custody is not trustless.** Money on BNB Chain cannot be forced into a Hyperliquid
+  account and back, so the vault trusts its venue. Only a demo venue (no real money) is planned.
+  On HyperEVM a contract could control the account itself.
+- Until Challenge can see deposits, each funding also needs a curator's approval.
+- The no-skill property is before trading costs; with 1% gap and 1% costs the plan's numbers
+  show the vault losing about 0.17% on average.
+- Not audited. Not deployed.

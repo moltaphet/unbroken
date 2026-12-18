@@ -1,84 +1,53 @@
+> **Superseded on 2026-11-30.** Binance was dropped because of the two problems below. The current
+> design is `plan.html`; `spike/` still tests the old Binance source.
+
 # Data source: what is proven, and how
 
-Status: **design, not yet tested.** `spike/` is the test that answers the open questions below.
+Status: **not proven to work. Two design problems are unsolved** (below). Nothing has been run
+against Binance or Primus. Facts marked [B] are from Binance's docs, [S] from the Primus core
+SDK source (types at 0.3.8, code at `main`), read on 2026-11-30.
 
-## What a daily proof has to show
+## What the spike asks for
 
-For each day *d* of a challenge, the contract needs:
-
-| fact | why |
+| request | fields |
 |---|---|
-| the Binance account (uid) | binds the proof to the registered account (nullifier) |
-| equity of that account at Binance's daily snapshot for day *d* | the number the challenge rules run on |
-| the snapshot time | proves which day it is; set by Binance, not the trader |
-| the wallet that submits it | stops a proof being copied from the mempool |
+| `GET /api/v3/account` | `uid`, hashed. The response carries it [B] |
+| `GET /sapi/v1/accountSnapshot?type=FUTURES` | `updateTime`, `asset`, `walletBalance` for USDT |
 
-## Where the numbers come from
+- The snapshot's `limit` is 7 to 30, and only the last month is served [B]. The day is chosen
+  with `startTime`/`endTime`. Each call costs IP weight 2400 [B].
+- The docs show no FUTURES example, so array order is not assumed: the USDT index is looked up.
+- `op` on a response resolve is ignored; hashing needs an `attConditions` entry whose `field`
+  is the keyName [S]. `prove.js` refuses to save anything containing the raw uid.
 
-Binance's REST API, called with the trader's own **read-only** API key:
+## Unsolved problem 1: the snapshot is not equity
 
-| request | used for | fields read |
-|---|---|---|
-| `GET https://api.binance.com/api/v3/account` | the account's uid | `$.uid` |
-| `GET https://api.binance.com/sapi/v1/accountSnapshot?type=FUTURES&startTime=…&endTime=…&limit=1` | the futures snapshot for one day | `$.snapshotVos[0].updateTime`, `$.snapshotVos[0].data.assets[0].asset`, `$.snapshotVos[0].data.assets[0].marginBalance` |
+`marginBalance` is documented as "Not real-time data, can ignore", and a position's
+`unRealizedProfit` as only the value when the position was opened [B]. That leaves
+`walletBalance`, which excludes open profit and loss. A trader could keep a losing position
+open and never show the loss, so the drawdown rules cannot be enforced from this endpoint.
 
-Both are signed with HMAC-SHA256 (`X-MBX-APIKEY` header plus a `signature` query
-parameter). Both requests go into **one** attestation, so the uid and the snapshot
-are proven to come from the same key, and so from the same account.
+`GET /fapi/v3/account` has current unrealized profit [B] but no history, so the trader would
+choose the moment. Options: require flat positions at the snapshot and prove it; or require
+proofs at times the contract picks, which means being online.
 
-The snapshot is taken by Binance once a day at a fixed time and kept for about a
-month. The trader therefore does not need to be online every day: one session can
-prove the last seven days, one attestation per day.
+## Unsolved problem 2: binding the balance to the uid
 
-## How it is proven
+The snapshot has no uid, and none of the endpoints read has both a uid and a futures balance
+[B]. Two requests in one attestation do **not** prove one account: each can be signed with a
+different account's key. That would let a trader register one account and prove another.
 
-Primus zkTLS **core SDK** (`@primuslabs/zktls-core-sdk`, Node.js ≥ 18, no browser
-extension). It attests any HTTPS request, with custom headers, and multiple requests
-in one attestation:
+Comparing the key id in both attested requests would close it only if the attestation really
+carries the headers. The SDK hashes `request.header` into the signature [S], but Primus's
+example attestation shows it as an empty string, so this is unknown until the spike runs.
 
-```js
-const { PrimusCoreTLS } = require("@primuslabs/zktls-core-sdk");
-const zkTLS = new PrimusCoreTLS();
-await zkTLS.init(appId, appSecret);
-const req = zkTLS.generateRequestParams([uidRequest, snapshotRequest],
-  [[{ keyName: "uid", parsePath: "$.uid" }], [/* snapshot fields */]],
-  { userAddress: wallet });
-req.setAttMode({ algorithmType: "proxytls" });
-const attestation = await zkTLS.startAttestation(req);
-zkTLS.verifyAttestation(attestation); // attestor signature only
-```
+## Other open questions
 
-The uid is revealed as `SHA256` only, so the raw uid never reaches the chain.
-
-## Known exposure: the API key id
-
-The attestation's `request` field carries the request headers, and the attestation
-goes on-chain. That means the **API key id** (`X-MBX-APIKEY`) becomes public. The
-secret never leaves the trader's machine, and the signature in the URL is valid for
-one request only. To keep this safe:
-
-- the key is **read-only** (no trading, no withdrawals);
-- the key is **IP-restricted** to the trader's machine;
-- the app tells the trader to delete the key when the challenge ends.
-
-To confirm with Primus: whether headers can be left out of the signed attestation,
-or replaced with a hash.
-
-## Open questions (answered by `spike/`)
-
-1. Does Binance accept the request when it goes through the Primus attestor (proxy
-   mode), or does the IP restriction / `recvWindow` reject it? If proxy mode fails,
-   does `mpctls` with `noProxy: true` work?
-2. Does `/api/v3/account` return `uid` for this account?
-3. What does the futures snapshot look like for this account: which assets, and is
-   `assets[0]` always USDT? If not, the contract has to check `asset` and the parse
-   path has to be fixed per account.
-4. How long does one attestation take, and can seven run back to back?
-5. Exactly which header fields appear in the attestation.
-
-## Not covered yet
-
-- Sub-accounts: one person can own several uids. Open.
-- Deposits during a challenge: equity alone cannot tell a deposit from a profit.
-  Next step is to add `/sapi/v1/asset/transfer` or `/fapi/v1/income` to the
-  same attestation.
+1. Which IP Binance sees. In proxy mode the attestor forwards the TLS traffic, so an
+   IP-restricted key is expected to fail. `noProxy` only applies to `mpctls` [S].
+2. Who sees the request. The app-signed request includes headers and the full URL [S].
+   The API secret is not in it.
+3. Does Primus's hash match the one the contract would compute?
+4. `init` needs the Primus `appSecret` to sign. Traders must not have it; a real product
+   needs a signing backend, which would then see the key id.
+5. Deposits and withdrawals; sub-accounts.
