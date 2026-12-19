@@ -73,6 +73,8 @@ code { font-family: var(--font); font-variation-settings: "wdth" 80; font-weight
 .hero__lede { margin: 22px 0 0; max-width: 58ch; font-size: 19px; line-height: 1.5; color: var(--ink-2); }
 .hero__chart { margin-top: 44px; }
 .hero__controls { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: end; margin-bottom: 14px; }
+.hero__caveats { margin: 10px 0 0; padding: 0 0 0 16px; max-width: 76ch; color: var(--floor); font-size: 14px; }
+.hero__caveats li + li { margin-top: 4px; }
 .hero__caption { margin: 14px 0 0; max-width: 76ch; color: var(--ink-2); font-size: 15px; }
 
 .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; background: var(--raised); }

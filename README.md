@@ -19,9 +19,9 @@ Primus zkTLS, anyone can prove a loss, and the trader's own bond takes the first
 
 ## Status
 
-Version 2 design (`docs/plan.html`). `AccountProof`, `Challenge` and `BondedVault` are written and tested (62 Foundry tests),
-not audited and not deployed. No real Primus attestation of the Hyperliquid request has been made yet;
-until it has, the exact signed text the contracts expect is unconfirmed.
+Version 2 design (`docs/plan.html`). `AccountProof`, `Challenge` and `BondedVault` are written and tested (65 Foundry tests),
+not audited and not deployed. A real Primus attestation of the Hyperliquid request (19 Dec 2026, production
+attestor) passes `AccountProof.verify` unchanged; see `contracts/test/RealHyperliquid.t.sol`.
 
 ## License
 
