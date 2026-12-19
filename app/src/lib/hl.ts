@@ -15,7 +15,22 @@ async function info<T>(body: object): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+/** Hyperliquid's account mode: "default", "unifiedAccount", "portfolioMargin", ... */
+export async function mode(user: string): Promise<string> {
+  return info<string>({ type: "userAbstraction", user: user.toLowerCase() });
+}
+
+/**
+ * Challenges need default mode. In unified or portfolio-margin mode the collateral sits in spot,
+ * so the perp value a proof reads can fall to zero while the money is still there, and a watcher
+ * could prove a loss that did not happen. Primus cannot attest this endpoint (its answer is a bare
+ * JSON string), so the contract cannot check it: the app does, before a challenge opens.
+ */
+export const eligible = (m: string) => m === "default";
+
 export type Account = {
+  /** The account mode, from userAbstraction. */
+  mode: string;
   /** The perp account value: the number a Primus proof of clearinghouseState reads. */
   points: Point[];
   /** True when money sits outside the perp account (spot, vaults or unified mode), so a proof misses part of it. */
@@ -29,19 +44,19 @@ export type Account = {
 const PERP: Record<Period, string> = { day: "perpDay", week: "perpWeek", month: "perpMonth", allTime: "perpAllTime" };
 
 export async function account(user: string, period: Period): Promise<Account> {
-  const [rows, mode] = await Promise.all([
+  const [rows, m] = await Promise.all([
     info<[string, { accountValueHistory: [number, string][] }][]>({ type: "portfolio", user }),
-    info<string>({ type: "userAbstraction", user }).catch(() => "default"),
+    mode(user).catch(() => "unknown"),
   ]);
   const series = (k: string) => (rows.find(([p]) => p === k)?.[1].accountValueHistory ?? []).map(([t, v]) => ({ t, v: Number(v) }));
   const perp = series(PERP[period]), total = series(period);
   const first = perp.findIndex((p) => p.v > 0); // ignore the time before the account was funded
   const points = first < 0 ? [] : perp.slice(first);
   const totalAt = new Map(total.map((p) => [p.t, p.v]));
-  const outside = mode === "unifiedAccount" || mode === "portfolioMargin" ||
+  const outside = m === "unifiedAccount" || m === "portfolioMargin" ||
     points.some((p) => Math.abs((totalAt.get(p.t) ?? p.v) - p.v) > Math.max(1, p.v * 0.01));
   const ledger = points.length ? await info<unknown[]>({ type: "userNonFundingLedgerUpdates", user, startTime: points[0].t }) : [];
-  return { points, outside, touchedZero: points.some((p) => p.v <= 0), transfers: ledger.length };
+  return { mode: m, points, outside, touchedZero: points.some((p) => p.v <= 0), transfers: ledger.length };
 }
 
 /** First moment the series falls below `floor`, if it does. */

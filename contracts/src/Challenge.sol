@@ -150,6 +150,11 @@ contract Challenge {
     }
 
     /// Opens a challenge for the caller's own account.
+    /// @dev Rule, not checked here: the account must be in Hyperliquid's default mode. In unified or
+    /// portfolio-margin mode the perp value can read zero while the collateral sits in spot, and a
+    /// watcher could prove a loss that did not happen. Primus cannot attest `userAbstraction` (its
+    /// answer is a bare JSON string), so the app checks the mode before opening. Real data showed the
+    /// perp value never above true equity in unified mode, so breaking the rule can only hurt the trader.
     function open(uint256 bond) external nonReentrant {
         State s = runs[msg.sender].state;
         if (s != State.None && s < State.Passed) revert WrongState(s);
