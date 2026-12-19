@@ -15,14 +15,20 @@ forge test
 | `src/IVenue.sol` | Where funded capital is traded. **Trusted**: it holds the capital and reports equity. |
 | `test/AccountProof.t.sol` | Includes a **real** Primus signature (public BSC testnet tx `0x661c…d4d8`) that our hash must recover to the production attestor `0x5Ed3…c14d`. |
 | `test/BondedVault.t.sol` | Loss ordering, profit split, LP pricing during a loss, and the plan's property: a trader with no skill costs the vault nothing on average (fuzzed over loss, gap, vault share and target). |
+| `test/RealHyperliquid.t.sol` | A **real** Primus attestation of the Hyperliquid request (HLP, 19 Dec 2026) passes `verify`, and fails for another account or an edited value. |
 | `test/Challenge.t.sol` | The flow and the attacks: copied proofs, other accounts, proofs from before the start or after the pass, late loss proofs. |
 
 ## Not proven yet
 
-- **No real attestation of the Hyperliquid POST request has been made.** Test attestations are
-  signed by a test key in the shape the spike expects. The real text of `header`, `body`,
-  `attConditions` and `additionParams` is unknown until `spike/hyperliquid/prove.js` runs.
-  Conditions and params are therefore deployment parameters.
+- **The proven value is the perp account only.** `clearinghouseState.marginSummary.accountValue`
+  leaves out spot balances and vault holdings. For HLP it is $3.19M while its total is $135.5M.
+  Hyperliquid's `portfolio` gives both (`month` and `perpMonth`); anything shown next to a proof
+  must use the perp series.
+- **Unified accounts break the reading.** Hyperliquid's unified (and portfolio margin) mode keeps
+  collateral in spot USDC, so the perp value can fall to zero while the money is still there. Most
+  active traders checked on 19 Dec 2026 hit zero at least once in a month. A proof at that moment would
+  pass as a total loss. Until the contracts read the right total, a challenge must require default
+  mode, which a proof of `userAbstraction` could show.
 - **Deposits are not detected.** A deposit during the challenge could fake reaching the target,
   so a pass from this contract must not release capital until deposit proofs exist.
 - A drawdown nobody proves at the moment it happens is not seen.

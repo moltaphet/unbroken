@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Corridor } from "./Corridor";
-import { HLP, history, type Period, type Point } from "../lib/hl";
+import { EXAMPLE, account, type Account, type Period } from "../lib/hl";
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: "week", label: "Week" },
@@ -16,18 +16,19 @@ export const money = (v: number) => {
 const day = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
 export function Hero() {
-  const [user, setUser] = useState(HLP);
-  const [draft, setDraft] = useState(HLP);
+  const [user, setUser] = useState(EXAMPLE);
+  const [draft, setDraft] = useState(EXAMPLE);
   const [period, setPeriod] = useState<Period>("month");
-  const [points, setPoints] = useState<Point[] | null>(null);
+  const [acct, setAcct] = useState<Account | null>(null);
+  const points = acct?.points ?? null;
   const [error, setError] = useState("");
 
   useEffect(() => {
     let live = true;
-    setPoints(null);
+    setAcct(null);
     setError("");
-    history(user, period)
-      .then((p) => live && setPoints(p))
+    account(user, period)
+      .then((a) => live && setAcct(a))
       .catch(() => live && setError("Could not reach Hyperliquid. Check your connection and try again."));
     return () => { live = false; };
   }, [user, period]);
@@ -40,7 +41,7 @@ export function Hero() {
     return { start, floor, target, end, last: points.at(-1)! };
   }, [points]);
 
-  const isHlp = user.toLowerCase() === HLP;
+  const isExample = user.toLowerCase() === EXAMPLE;
   let verdict = "";
   if (run?.end?.kind === "breach") verdict = `It broke its loss line on ${day(run.end.point.t)}, at ${money(run.end.point.v)}. Anyone could have proved it, and the bond would have paid first.`;
   else if (run?.end?.kind === "pass") verdict = `It reached its target on ${day(run.end.point.t)}, at ${money(run.end.point.v)}.`;
@@ -84,9 +85,17 @@ export function Hero() {
         {!points && !error && <div className="corridor corridor--loading" aria-busy="true" />}
 
         <p id="hero-caption" className="hero__caption">
-          {isHlp ? "Hyperliquid’s HLP vault" : "This account"}, live from the public API, run as a challenge
-          with a 10% loss line and a 10% target from the first point. {verdict}
+          {isExample ? "A real Hyperliquid trader" : "This account"}, live from the public API: the perp account value,
+          which is the number a Primus proof reads, run as a challenge with a 10% loss line and a 10% target from
+          the first point. {verdict}
         </p>
+        {acct && (acct.outside || acct.touchedZero || acct.transfers > 0) && (
+          <ul className="hero__caveats">
+            {acct.outside && <li>This account keeps money outside its perp account, in spot, vaults or unified mode. A proof reads only the perp part, so a challenge would not see the whole account.</li>}
+            {acct.touchedZero && <li>Its perp value touched zero, usually from moving money to spot. A proof at that moment would look like a total loss.</li>}
+            {acct.transfers > 0 && <li>{acct.transfers === 1 ? "One deposit, withdrawal or transfer" : `${acct.transfers >= 2000 ? "2,000 or more" : acct.transfers} deposits, withdrawals or transfers`} in this period. Unbroken cannot yet tell these from trading.</li>}
+          </ul>
+        )}
       </section>
     </header>
   );
