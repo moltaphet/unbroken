@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { accounts, send, skip, toUnits, usd, type Deployment } from "../lib/chain";
 import { demoAttestation } from "../lib/attest";
 import type { Desk } from "../lib/desk";
 import { Corridor } from "./Corridor";
+import { eligible, mode } from "../lib/hl";
 import { Action, Clock, Stat, useAction } from "./parts";
 
 const fmt = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -13,6 +14,14 @@ const STEPS = ["Open", "Prove the start", "Trade", "Claim the pass", "Dispute wi
 export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
   const { snap, value, setValue, trail, refresh, restartTrail } = desk;
   const act = useAction(refresh);
+  const [traderMode, setTraderMode] = useState<string | null>(null);
+  const [modeFailed, setModeFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    mode(accounts.trader.address).then((m) => live && setTraderMode(m)).catch(() => live && setModeFailed(true));
+    return () => { live = false; };
+  }, []);
+  const modeState = modeFailed ? "error" : traderMode === null ? "checking" : eligible(traderMode) ? "ok" : "no";
   const [amount, setAmount] = useState("10000");
   if (!snap) return null;
   const c = snap.challenge, v = snap.vault, rules = snap.rules;
@@ -93,9 +102,23 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
         )}
 
         {step === 0 && (
-          <Action act={act} label={`Open with a ${fmt(bondNeeded)} bond`}
-            hint="The bond is 10% of your account. It goes back to you unless someone proves a loss."
-            onClick={async () => { await send("trader", d.challenge, "Challenge", "open", [toUnits(bondNeeded.toFixed(2))]); restartTrail(nowMs); }} />
+          <>
+            <p className={`mode-check mode-check--${modeState}`}>
+              {modeState === "checking" ? "Checking your account mode on Hyperliquid…"
+                : modeState === "ok" ? "Account mode: default. Challenges need default mode."
+                : modeState === "no" ? `Account mode: ${traderMode}. Switch to default mode on Hyperliquid first: in unified mode a proof can show a loss that did not happen.`
+                : "Could not reach Hyperliquid to check your account mode. Reload to try again."}
+            </p>
+            <Action act={act} label={`Open with a ${fmt(bondNeeded)} bond`} disabled={modeState !== "ok"}
+              hint="The bond is 10% of your account. It goes back to you unless someone proves a loss."
+              onClick={async () => {
+                // Checked again at the moment of opening: the mode can change.
+                const m = await mode(accounts.trader.address);
+                if (!eligible(m)) { setTraderMode(m); throw new Error(`Your account is in ${m} mode. Challenges need default mode.`); }
+                await send("trader", d.challenge, "Challenge", "open", [toUnits(bondNeeded.toFixed(2))]);
+                restartTrail(nowMs);
+              }} />
+          </>
         )}
 
         {step === 1 && (

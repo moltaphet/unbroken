@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Corridor } from "./Corridor";
-import { EXAMPLE, account, type Account, type Period } from "../lib/hl";
+import { EXAMPLE, account, eligible, type Account, type Period } from "../lib/hl";
 
 const PERIODS: { id: Period; label: string }[] = [
   { id: "week", label: "Week" },
@@ -89,6 +89,15 @@ export function Hero() {
           which is the number a Primus proof reads, run as a challenge with a 10% loss line and a 10% target from
           the first point. {verdict}
         </p>
+        {acct && (
+          <p className={`hero__mode ${eligible(acct.mode) ? "hero__mode--ok" : "hero__mode--no"}`}>
+            {eligible(acct.mode)
+              ? "Default mode, so this account could take a challenge."
+              : acct.mode === "unknown"
+                ? "Could not read this account’s mode, so it could not open a challenge right now."
+                : `${acct.mode === "unifiedAccount" ? "Unified" : acct.mode === "portfolioMargin" ? "Portfolio margin" : acct.mode} mode, so this account cannot take a challenge. Its collateral sits in spot, where a proof does not look.`}
+          </p>
+        )}
         {acct && (acct.outside || acct.touchedZero || acct.transfers > 0) && (
           <ul className="hero__caveats">
             {acct.outside && <li>This account keeps money outside its perp account, in spot, vaults or unified mode. A proof reads only the perp part, so a challenge would not see the whole account.</li>}

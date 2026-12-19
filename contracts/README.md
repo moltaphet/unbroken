@@ -24,11 +24,14 @@ forge test
   leaves out spot balances and vault holdings. For HLP it is $3.19M while its total is $135.5M.
   Hyperliquid's `portfolio` gives both (`month` and `perpMonth`); anything shown next to a proof
   must use the perp series.
-- **Unified accounts break the reading.** Hyperliquid's unified (and portfolio margin) mode keeps
-  collateral in spot USDC, so the perp value can fall to zero while the money is still there. Most
-  active traders checked on 19 Dec 2026 hit zero at least once in a month. A proof at that moment would
-  pass as a total loss. Until the contracts read the right total, a challenge must require default
-  mode, which a proof of `userAbstraction` could show.
+- **Default mode is a rule the contract cannot check.** In Hyperliquid's unified and portfolio
+  margin modes the collateral sits in spot USDC, so the perp value can fall to zero while the money is
+  still there; most active traders checked on 19 Dec 2026 hit zero at least once in a month, and a
+  watcher could prove that moment as a loss. Primus cannot attest the mode: `userAbstraction` answers
+  with a bare JSON string and the Primus parser fails on it (two real tries, `spike/hyperliquid/mode.js`).
+  So the app checks the mode from the public API before a challenge opens, and again at the moment of
+  opening. Across 30 unified accounts the perp value was never above total equity, so the rule protects
+  the trader; breaking it cannot fake a pass or cost backers.
 - **Deposits are not detected.** A deposit during the challenge could fake reaching the target,
   so a pass from this contract must not release capital until deposit proofs exist.
 - A drawdown nobody proves at the moment it happens is not seen.

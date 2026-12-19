@@ -103,7 +103,7 @@
 <tr><td>ضرر باز در عدد هست</td><td><span class="pill ok">سنجیده شد</span> روی دو حساب عمومی، هر کدام با ۱۷۷ پوزیشن، <code>accountValue</code> با ارزش روز پوزیشن‌ها برابر بود.</td></tr>
 <tr><td>بدون کلید خوانده می‌شود</td><td><span class="pill ok">سنجیده شد</span></td></tr>
 <tr><td>آدرس در پاسخ نیست</td><td><span class="pill ok">سنجیده شد</span> پس قرارداد باید متن دقیق <code>request.body</code> را با آدرس ثبت‌شده مقایسه کند.</td></tr>
-<tr><td>عدد کامل نیست</td><td>Spot، ساب‌اکانت و dexهای دیگر را ندارد. در حالت unified یا portfolio margin معتبر نیست. فقط حالت استاندارد پذیرفته می‌شود. <span class="pill open">باز</span></td></tr>
+<tr><td>عدد کامل نیست</td><td>Spot، ساب‌اکانت و dexهای دیگر را ندارد. در حالت unified یا portfolio margin ارزش perp می‌تواند صفر شود در حالی که پول در spot است. فقط حالت استاندارد پذیرفته می‌شود. Primus نمی‌تواند <code>userAbstraction</code> را گواهی کند (پاسخ یک رشتهٔ تنهاست)، پس اپ پیش از باز شدن چالش حالت را چک می‌کند. در ۳۰ حساب unified ارزش perp هرگز از ارزش کل بیشتر نبود، پس شکستن این قانون فقط به خود معامله‌گر ضرر می‌زند. <span class="pill open">باز</span></td></tr>
 <tr><td>متن POST داخل امضاست</td><td><span class="pill part">در کد Primus دیده شد، اجرا نشده</span> encoding ما روی یک امضای واقعی Primus درست درآمد. ولی آن درخواست GET بود؛ اینکه attestor برای POST دقیقاً چه متنی می‌نویسد، با اجرا معلوم می‌شود.</td></tr>
 <tr><td>شرط‌ها باید قفل شوند</td><td><span class="pill part">در تست آفلاین</span> <code>attConditions</code> تعیین می‌کند هر کلید از کدام فیلد پر شود. قرارداد باید متن دقیق آن و <code>additionParams</code> را بپذیرد و بس.</td></tr>
 </table></div>
@@ -150,5 +150,5 @@
 <ol><li><b>اثبات:</b> یک attestation واقعی از درخواست POST بالا. اگر Primus متن body را امضا نکند، طرح متوقف می‌شود.</li>
 <li><b>Challenge و AccountProof</b> با تست همه‌ی تقلب‌های بخش ۰۵.</li><li><b>BondedVault</b> با تست ویژگی: vault در برابر شرط‌بندی کور ضرر میانگین ندهد.</li><li>اپ و دمو روی تست‌نت.</li></ol>
 <h2><span class="n">09</span>باز</h2>
-<ul><li>معنی <code>userAbstraction = "default"</code> که در پاسخ زنده آمد.</li><li>منبع تصادفی که validator نتواند جهتش دهد.</li><li>زمان هر attestation و محدودیت نرخ API.</li><li>مشاوره‌ی حقوقی پیش از پول واقعی، و محدودیت‌های کشوری Hyperliquid و بایننس.</li></ul>
+<ul><li>آیا Primus جواب‌های تک‌مقداری JSON (مثل <code>"default"</code>) را پشتیبانی خواهد کرد تا حالت حساب در قرارداد ثابت شود.</li><li>منبع تصادفی که validator نتواند جهتش دهد.</li><li>زمان هر attestation و محدودیت نرخ API.</li><li>مشاوره‌ی حقوقی پیش از پول واقعی، و محدودیت‌های کشوری Hyperliquid و بایننس.</li></ul>
 <footer>داده‌ی زنده در ۳۰ نوامبر ۲۰۲۶ خوانده شد: <code>docs/evidence/hyperliquid_check.py</code>. این طرح توصیه‌ی سرمایه‌گذاری نیست.</footer></div>
