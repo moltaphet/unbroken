@@ -51,8 +51,10 @@ export default async function handler(req, res) {
   if (!ADDRESS.test(account ?? "") || !ADDRESS.test(recipient ?? "")) {
     return res.status(400).json({ error: "Send an account and a recipient, each a 0x address." });
   }
-  if (!process.env.PRIMUS_APP_ID || !process.env.PRIMUS_APP_SECRET) {
-    return res.status(503).json({ error: "This deployment has no Primus project configured." });
+  const missing = ["PRIMUS_APP_ID", "PRIMUS_APP_SECRET"].filter((k) => !process.env[k]?.trim());
+  if (missing.length) {
+    // Names only, never values.
+    return res.status(503).json({ error: `This deployment has no Primus project configured (missing ${missing.join(", ")}).` });
   }
   if (tooSoon(`${req.headers["x-forwarded-for"] ?? ""}|${recipient.toLowerCase()}`)) {
     return res.status(429).json({ error: "One proof every 20 seconds. Try again shortly." });
