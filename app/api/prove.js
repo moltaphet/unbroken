@@ -1,0 +1,77 @@
+// Vercel function: one real Primus attestation of a PUBLIC Hyperliquid account's perp value,
+// bound to `recipient` (the wallet that will submit it). The Primus app secret lives only here.
+//   POST /api/prove  {"account":"0x…","recipient":"0x…"}  ->  the attestation, as Primus returns it
+import { createRequire } from "node:module";
+
+const URL_ = "https://api.hyperliquid.xyz/info";
+const ATTESTOR = "0x5ed3176045f68617b0958a61ac1868875c98c14d";
+const PROXY = "wss://api2.padolabs.org";
+const BASE = "https://api.padolabs.org";
+const RESOLVES = [
+  { keyName: "accountValue", parseType: "json", parsePath: "$.marginSummary.accountValue" },
+  { keyName: "time", parseType: "json", parsePath: "$.time" },
+];
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
+// SDK 0.3.8 shipped pointing at Primus's TEST servers. Refuse unless every endpoint is production.
+const origin = (u) => { try { const x = new URL(u); return `${x.protocol}//${x.host}`; } catch { return String(u); } };
+function pin(obj, keys, want) {
+  for (const k of keys) if (origin(obj?.[k]) !== want) throw new Error(`${k} is not production`);
+}
+
+let ready; // one initialised SDK per warm instance
+async function sdk() {
+  ready ??= (async () => {
+    const env = createRequire(import.meta.url)("@primuslabs/zktls-core-sdk/dist/config/env.js");
+    pin(env, ["PRIMUS_PROXY_URL", "PRIMUS_MPC_URL", "PROXY_URL"], PROXY);
+    pin(env, ["BASE_SERVICE_URL", "BASEAPI"], BASE);
+    if (String(env.PADO_ADDRESS).toLowerCase() !== ATTESTOR) throw new Error("unexpected attestor");
+    const { default: primus } = await import("@primuslabs/zktls-core-sdk");
+    const z = new primus.PrimusCoreTLS();
+    await z.init(process.env.PRIMUS_APP_ID, process.env.PRIMUS_APP_SECRET, "wasm");
+    pin(z.algoUrls, ["primusProxyUrl", "primusMpcUrl", "proxyUrl"], PROXY); // init() may swap them
+    return z;
+  })().catch((e) => { ready = undefined; throw e; });
+  return ready;
+}
+
+// A small brake per warm instance, so one visitor cannot spend the project's Primus quota.
+const recent = new Map();
+function tooSoon(key) {
+  const now = Date.now(), last = recent.get(key) ?? 0;
+  if (now - last < 20_000) return true;
+  recent.set(key, now);
+  if (recent.size > 5000) recent.clear();
+  return false;
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ error: "Use POST." });
+  const { account, recipient } = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body ?? {};
+  if (!ADDRESS.test(account ?? "") || !ADDRESS.test(recipient ?? "")) {
+    return res.status(400).json({ error: "Send an account and a recipient, each a 0x address." });
+  }
+  if (!process.env.PRIMUS_APP_ID || !process.env.PRIMUS_APP_SECRET) {
+    return res.status(503).json({ error: "This deployment has no Primus project configured." });
+  }
+  if (tooSoon(`${req.headers["x-forwarded-for"] ?? ""}|${recipient.toLowerCase()}`)) {
+    return res.status(429).json({ error: "One proof every 20 seconds. Try again shortly." });
+  }
+  try {
+    const z = await sdk();
+    const body = `{"type":"clearinghouseState","user":"${account.toLowerCase()}"}`;
+    const r = z.generateRequestParams(
+      { url: URL_, method: "POST", header: { "Content-Type": "application/json" }, body },
+      RESOLVES,
+      { userAddress: recipient },
+    );
+    r.setAttMode({ algorithmType: "proxytls" });
+    const att = await z.startAttestation(r);
+    if (att?.attestors?.[0]?.attestorAddr?.toLowerCase() !== ATTESTOR || att.request?.body !== body) {
+      return res.status(502).json({ error: "Primus returned a proof this app does not expect." });
+    }
+    return res.status(200).json(att);
+  } catch (e) {
+    return res.status(502).json({ error: `Primus could not make the proof: ${e instanceof Error ? e.message : e}` });
+  }
+}

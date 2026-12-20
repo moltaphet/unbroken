@@ -1,4 +1,6 @@
 node_modules/
 dist/
-src/abi.json
 public/deployment.json
+.env.local
+.vercel
+src/bytecode.json

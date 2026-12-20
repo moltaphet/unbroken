@@ -1,8 +1,12 @@
-// LOCAL DEMO wiring: anvil's public test keys stand in for wallets, and a demo key signs
-// attestations in place of Primus. Nothing here is safe for real money.
+// Two modes, chosen at build time:
+//  - local (default): anvil's public test keys stand in for wallets and a demo key signs in place
+//    of Primus. Nothing here is safe for real money.
+//  - live (VITE_NETWORK=bsc-testnet): BNB Smart Chain testnet, the visitor's own browser wallet,
+//    and real Primus proofs from /api/prove. Test dollars only.
 import {
   createPublicClient,
   createWalletClient,
+  custom,
   http,
   type Address,
   type Hex,
@@ -12,7 +16,7 @@ import {
   parseUnits,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { foundry } from "viem/chains";
+import { bscTestnet, foundry } from "viem/chains";
 import abis from "../abi.json";
 
 export const abi = abis as unknown as {
@@ -28,11 +32,20 @@ export type Deployment = {
   challenge: Address;
   vault: Address;
   venue: Address;
-  demoAttestor: Address;
+  demoAttestor?: Address;
+  /** live only: the deployer, who is also curator and demo venue operator */
+  operator?: Address;
+  /** live only: deployment block, where event scans start */
+  block?: number;
 };
 
-const RPC = "http://127.0.0.1:8545";
-export const pub = createPublicClient({ chain: foundry, transport: http(RPC) });
+export const LIVE = import.meta.env.VITE_NETWORK === "bsc-testnet";
+const CHAIN = LIVE ? bscTestnet : foundry;
+// VITE_RPC lets a local rehearsal point the live build at a local chain with chain id 97.
+const RPC = import.meta.env.VITE_RPC ?? (LIVE ? "https://bsc-testnet.nodereal.io/v1/e9a36765eb8a40b9bd12e680a1fd2bc5" : "http://127.0.0.1:8545");
+export const EXPLORER = "https://testnet.bscscan.com";
+// Testnet: reads made together go out as one Multicall3 call, so public RPC rate limits hold.
+export const pub = createPublicClient({ chain: CHAIN, transport: http(RPC), batch: LIVE ? { multicall: { wait: 16 } } : undefined });
 
 // anvil accounts 0, 2, 3, 4 (account 1 is the demo attestor)
 const KEYS = {
@@ -44,18 +57,58 @@ const KEYS = {
 export const DEMO_ATTESTOR_KEY: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
 
 export type Role = keyof typeof KEYS;
-export const accounts = Object.fromEntries(
+const local = Object.fromEntries(
   Object.entries(KEYS).map(([r, k]) => [r, privateKeyToAccount(k)]),
 ) as Record<Role, ReturnType<typeof privateKeyToAccount>>;
 
+/** Who plays each role. Live, every role is the visitor's connected wallet. */
+export const accounts: Record<Role, { address: Address }> = LIVE
+  ? { desk: { address: "0x" }, trader: { address: "0x" }, backer: { address: "0x" }, watcher: { address: "0x" } }
+  : local;
+
+type Eip1193 = { request(a: { method: string; params?: unknown[] }): Promise<unknown>; on?(e: string, f: () => void): void };
+const injected = () => (globalThis as { ethereum?: Eip1193 }).ethereum;
+
 export const wallet = (role: Role) =>
-  createWalletClient({ account: accounts[role], chain: foundry, transport: http(RPC) });
+  LIVE
+    ? createWalletClient({ account: accounts[role].address, chain: CHAIN, transport: custom(injected()!) })
+    : createWalletClient({ account: local[role], chain: CHAIN, transport: http(RPC) });
+
+/** Live only: asks the browser wallet for an account on BSC testnet. */
+export async function connect(): Promise<Address> {
+  const eth = injected();
+  if (!eth) throw new Error("No browser wallet found. Install one, such as MetaMask or Rabby, and reload.");
+  const [a] = (await eth.request({ method: "eth_requestAccounts" })) as Address[];
+  try {
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
+  } catch (e) {
+    if ((e as { code?: number }).code !== 4902) throw new Error("Switch your wallet to BNB Smart Chain testnet and try again.");
+    await eth.request({
+      method: "wallet_addEthereumChain",
+      params: [{ chainId: "0x61", chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [EXPLORER] }],
+    });
+  }
+  for (const r of Object.keys(accounts) as Role[]) accounts[r] = { address: a };
+  eth.on?.("accountsChanged", () => location.reload());
+  eth.on?.("chainChanged", () => location.reload());
+  return a;
+}
+
+const deployments = import.meta.glob<{ default: Deployment }>("../deployments/*.json", { eager: true });
 
 export async function loadDeployment(): Promise<Deployment | null> {
   try {
-    const r = await fetch("/deployment.json", { cache: "no-store" });
-    if (!r.ok) return null;
-    const d = (await r.json()) as Deployment;
+    let d: Deployment;
+    if (LIVE) {
+      const m = deployments["../deployments/97.json"];
+      if (!m) return null;
+      // The committed file is the record of the testnet deployment; a busy public RPC must not hide it.
+      return m.default;
+    } else {
+      const r = await fetch("/deployment.json", { cache: "no-store" });
+      if (!r.ok) return null;
+      d = (await r.json()) as Deployment;
+    }
     const code = await pub.getCode({ address: d.vault });
     return code && code !== "0x" ? d : null;
   } catch {
@@ -73,7 +126,7 @@ export async function send(
 ) {
   try {
     const { request } = await pub.simulateContract({
-      account: accounts[role],
+      account: LIVE ? accounts[role].address : local[role],
       address,
       abi: abi[contract] as never,
       functionName: functionName as never,
@@ -115,16 +168,19 @@ export function explain(e: unknown): string {
       const name = rev.data?.errorName ?? "";
       return MESSAGES[name] ?? (name ? `Refused by the contract: ${name}.` : rev.shortMessage);
     }
+    if (e.message.includes("User rejected") || e.message.includes("User denied")) return "You cancelled it in your wallet.";
+    if (e.message.includes("insufficient funds")) return "Your wallet needs a little tBNB for gas. The BNB Chain testnet faucet gives it free.";
     if (e.message.includes("fetch") || e.message.includes("HTTP request failed")) {
-      return "The local chain is not running. Start it with the command in the README.";
+      return LIVE ? "Could not reach BNB Smart Chain testnet. Try again in a moment." : "The local chain is not running. Start it with the command in the README.";
     }
     return e.shortMessage;
   }
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Moves the local chain's clock forward. */
+/** Moves the local chain's clock forward. Live, time is real and this is not offered. */
 export async function skip(seconds: number) {
+  if (LIVE) throw new Error("On testnet time is real. Come back when the clock runs out.");
   await pub.request({ method: "evm_increaseTime" as never, params: [seconds] as never });
   await pub.request({ method: "evm_mine" as never, params: [] as never });
 }

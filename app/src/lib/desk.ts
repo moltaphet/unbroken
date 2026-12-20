@@ -1,8 +1,8 @@
 // Reads the demo chain every few seconds and holds the simulated Hyperliquid account.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { maxUint256, type Address } from "viem";
-import { abi, accounts, chainNow, pub, send, type Deployment, type Role } from "./chain";
-import type { Point } from "./hl";
+import { LIVE, abi, accounts, chainNow, pub, send, type Deployment, type Role } from "./chain";
+import { perpValue, type Point } from "./hl";
 
 export const STATES = ["None", "Opened", "Active", "Passing", "Passed", "Failed", "Expired", "Cancelled"] as const;
 export type State = (typeof STATES)[number];
@@ -31,6 +31,8 @@ export type Snapshot = {
     passUsed: boolean;
   };
   balances: Record<Role, bigint>;
+  /** whether the trader's wallet has approved the challenge and the vault to pull test dollars */
+  approvedSpend: boolean;
 };
 
 const read = (address: Address, contract: keyof typeof abi, functionName: string, args: readonly unknown[] = []) =>
@@ -38,7 +40,7 @@ const read = (address: Address, contract: keyof typeof abi, functionName: string
 
 async function snapshot(d: Deployment): Promise<Snapshot> {
   const t = accounts.trader.address;
-  const [now, run, rules, va, vf, vs, vc, vrun, appr, eq, bs, used, ...bals] = await Promise.all([
+  const [now, run, rules, va, vf, vs, vc, vrun, appr, eq, bs, used, al1, al2, ...bals] = await Promise.all([
     chainNow(),
     read(d.challenge, "Challenge", "runs", [t]),
     Promise.all(["maxLossBps", "targetBps", "minDuration", "maxDuration", "disputeWindow", "startWindow"].map((f) => read(d.challenge, "Challenge", f))),
@@ -51,6 +53,8 @@ async function snapshot(d: Deployment): Promise<Snapshot> {
     read(d.venue, "DemoVenue", "equityOf", [t]),
     read(d.vault, "BondedVault", "sharesOf", [accounts.backer.address]),
     read(d.vault, "BondedVault", "usedPass", [t]),
+    read(d.token, "DemoToken", "allowance", [t, d.challenge]),
+    read(d.token, "DemoToken", "allowance", [t, d.vault]),
     ...(["desk", "trader", "backer", "watcher"] as Role[]).map((r) => read(d.token, "DemoToken", "balanceOf", [accounts[r].address])),
   ]);
   const r = run as unknown as readonly [number, bigint, bigint, bigint, bigint, bigint, bigint];
@@ -80,6 +84,7 @@ async function snapshot(d: Deployment): Promise<Snapshot> {
       passUsed: Number(used) !== 0 && Number(used) === Number(r[2]),
     },
     balances: { desk: bals[0], trader: bals[1], backer: bals[2], watcher: bals[3] },
+    approvedSpend: (al1 as unknown as bigint) > 10n ** 30n && (al2 as unknown as bigint) > 10n ** 30n,
   };
 }
 
@@ -95,7 +100,18 @@ async function prepare(d: Deployment) {
   }
 }
 
-export function useDesk(d: Deployment | null) {
+/** Live: test dollars and approvals for the connected wallet, each a wallet prompt. */
+export async function setupLive(d: Deployment) {
+  const me = accounts.trader.address;
+  const bal = (await read(d.token, "DemoToken", "balanceOf", [me])) as unknown as bigint;
+  if (bal < 1000n * 10n ** 18n) await send("trader", d.token, "DemoToken", "mint", [me, 100_000n * 10n ** 18n]);
+  for (const spender of [d.challenge, d.vault]) {
+    const a = (await read(d.token, "DemoToken", "allowance", [me, spender])) as unknown as bigint;
+    if (a < 10n ** 30n) await send("trader", d.token, "DemoToken", "approve", [spender, maxUint256]);
+  }
+}
+
+export function useDesk(d: Deployment | null, me = "") {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   // The trader's Hyperliquid account is simulated on the demo chain.
@@ -104,11 +120,21 @@ export function useDesk(d: Deployment | null) {
   // The funded allocation's equity, as the demo venue reports it.
   const [fundTrail, setFundTrail] = useState<Point[]>([]);
   const ready = useRef(false);
+  const lastLive = useRef(0);
 
   const refresh = useCallback(async () => {
-    if (!d) return;
+    if (!d || (LIVE && !me)) return;
     try {
-      if (!ready.current) {
+      if (LIVE && Date.now() - lastLive.current > 10_000) {
+        // The real Hyperliquid account, read from the public API. Proofs carry their own value.
+        lastLive.current = Date.now();
+        const v = await perpValue(me).catch(() => NaN);
+        if (Number.isFinite(v)) {
+          setValueRaw(v);
+          setTrail((tr) => [...tr, { t: Date.now(), v }].slice(-400));
+        }
+      }
+      if (!LIVE && !ready.current) {
         await prepare(d);
         ready.current = true;
       }
@@ -122,15 +148,15 @@ export function useDesk(d: Deployment | null) {
         return [...ft, { t: Math.max(s.now * 1000, (last?.t ?? 0) + 1), v: eq }].slice(-400);
       });
       setError("");
-      setTrail((tr) => (tr.length && tr.at(-1)!.t === s.now * 1000 ? tr : [...tr, { t: s.now * 1000, v: tr.at(-1)?.v ?? 10_000 }].slice(-400)));
+      if (!LIVE) setTrail((tr) => (tr.length && tr.at(-1)!.t === s.now * 1000 ? tr : [...tr, { t: s.now * 1000, v: tr.at(-1)?.v ?? 10_000 }].slice(-400)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [d]);
+  }, [d, me]);
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 3000);
+    const id = setInterval(refresh, LIVE ? 10_000 : 3000);
     return () => clearInterval(id);
   }, [refresh]);
 

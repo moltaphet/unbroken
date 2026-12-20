@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { loadDeployment, skip, type Deployment } from "./lib/chain";
-import { useDesk } from "./lib/desk";
+import { EXPLORER, LIVE, connect, loadDeployment, skip, type Deployment } from "./lib/chain";
+import { setupLive, useDesk } from "./lib/desk";
+import { Action, useAction } from "./ui/parts";
 import { Hero } from "./ui/Hero";
 import { Trade } from "./ui/Trade";
 import { Back } from "./ui/Back";
@@ -16,7 +17,10 @@ type Tab = (typeof TABS)[number]["id"];
 export function App() {
   const [d, setD] = useState<Deployment | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("trade");
-  const desk = useDesk(d ?? null);
+  const [me, setMe] = useState("");
+  const [connectError, setConnectError] = useState("");
+  const desk = useDesk(d ?? null, me);
+  const setup = useAction(desk.refresh);
 
   useEffect(() => {
     loadDeployment().then(setD);
@@ -33,14 +37,17 @@ export function App() {
 
       <main className="desk" id="desk">
         <div className="desk__head">
-          <h2 className="desk__title">Try it on a local chain</h2>
+          <h2 className="desk__title">{LIVE ? "Try it on BNB Chain testnet" : "Try it on a local chain"}</h2>
           <p className="desk__note">
-            Test dollars and a demo signer that stands in for Primus. The contracts are the real ones.
+            {LIVE
+              ? "Your own wallet and your real Hyperliquid account, proven by Primus. Money is test dollars only."
+              : "Test dollars and a demo signer that stands in for Primus. The contracts are the real ones."}
           </p>
         </div>
 
         {d === undefined && <p className="note">Looking for the local chain…</p>}
-        {d === null && (
+        {d === null && LIVE && <p className="note note--strong">This build has no testnet deployment yet.</p>}
+        {d === null && !LIVE && (
           <div className="note note--strong">
             <p>The local chain is not running, or the contracts are not deployed on it. In two terminals:</p>
             <pre className="code">anvil</pre>
@@ -49,7 +56,27 @@ export function App() {
           </div>
         )}
 
-        {d && (
+        {d && LIVE && !me && (
+          <div className="connect">
+            <p className="connect__text">
+              Connect the wallet whose address is your Hyperliquid account. It needs a little tBNB for gas, free from the
+              {" "}<a href="https://www.bnbchain.org/en/testnet-faucet" rel="noreferrer">BNB Chain testnet faucet</a>.
+            </p>
+            <button className="btn btn--primary" onClick={() => connect().then(setMe, (e) => setConnectError(e instanceof Error ? e.message : String(e)))}>
+              Connect wallet
+            </button>
+            {connectError && <p className="note note--error" role="alert">{connectError}</p>}
+          </div>
+        )}
+
+        {d && LIVE && me && desk.snap && (desk.snap.balances.trader < 1000n * 10n ** 18n || !desk.snap.approvedSpend) && (
+          <div className="connect">
+            <p className="connect__text">First, get 100,000 test dollars and let the contracts use them. Up to three wallet prompts, once.</p>
+            <Action act={setup} label="Get test dollars" onClick={() => setupLive(d)} />
+          </div>
+        )}
+
+        {d && (!LIVE || me) && (
           <>
             <div className="tabs" role="tablist" aria-label="Role">
               {TABS.map((t) => (
@@ -69,7 +96,12 @@ export function App() {
               {tab === "watch" && <Watch d={d} desk={desk} />}
             </section>
 
-            {desk.snap && (
+            {desk.snap && LIVE && (
+              <div className="time">
+                <span>Contracts on <a href={`${EXPLORER}/address/${d.challenge}`} rel="noreferrer">BscScan</a>. Proofs signed by Primus’s production attestor.</span>
+              </div>
+            )}
+            {desk.snap && !LIVE && (
               <div className="time">
                 <span>Chain time {new Date(desk.snap.now * 1000).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
                 <span className="time__skips">
@@ -87,7 +119,7 @@ export function App() {
 
       <footer className="foot">
         <p>
-          Unbroken is a design and a test build. Not audited, not deployed, no real money. Live charts read Hyperliquid’s
+          {LIVE ? "Unbroken runs on BNB Chain testnet with test dollars. Not audited, no real money." : "Unbroken is a design and a test build. Not audited, no real money."} Live charts read Hyperliquid’s
           public API; nothing on this page is investment advice.
         </p>
       </footer>

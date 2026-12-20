@@ -44,19 +44,19 @@ export function Stat({ label, value, big, tone }: { label: string; value: ReactN
   );
 }
 
-const span = (s: number) => {
+export const span = (s: number) => {
   if (s <= 0) return "now";
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.ceil((s % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 };
 
-export function Clock({ label, until, now, onSkip }: { label: string; until: number; now: number; onSkip: () => void }) {
+export function Clock({ label, until, now, onSkip }: { label: string; until: number; now: number; onSkip?: () => void }) {
   const left = until - now;
   if (left <= 0) return null;
   return (
     <div className="clock">
       <span>{label} <strong>{span(left)}</strong> of chain time.</span>
-      <button className="btn btn--link" onClick={onSkip}>Skip ahead</button>
+      {onSkip && <button className="btn btn--link" onClick={onSkip}>Skip ahead</button>}
     </div>
   );
 }
