@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { accounts, send, skip, toUnits, usd, type Deployment } from "../lib/chain";
-import { demoAttestation } from "../lib/attest";
+import { LIVE, accounts, send, skip, toUnits, usd, type Deployment } from "../lib/chain";
+import { demoAttestation, liveAttestation } from "../lib/attest";
 import type { Desk } from "../lib/desk";
 import { Corridor } from "./Corridor";
 import { eligible, mode } from "../lib/hl";
-import { Action, Clock, Stat, useAction } from "./parts";
+import { Action, Clock, Stat, span, useAction } from "./parts";
 
 const fmt = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const asValue = (v: number) => v.toFixed(2);
@@ -42,7 +42,11 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
   const start = c.state === "None" || c.state === "Opened" || c.state === "Failed" || c.state === "Expired" || c.state === "Cancelled" ? value : c.startValue;
   const floor = start * (1 - rules.maxLossBps / 1e4), target = start * (1 + rules.targetBps / 1e4);
   const bondNeeded = Math.ceil(value * 0.1 * 100) / 100;
-  const proof = (recipient = trader) => demoAttestation(trader, asValue(value), nowMs, recipient);
+  const proof = (recipient = trader) => (LIVE ? liveAttestation(trader, recipient) : demoAttestation(trader, asValue(value), nowMs, recipient));
+  const isOperator = !LIVE || trader.toLowerCase() === d.operator?.toLowerCase();
+  const skipTo = (t: number) => (LIVE ? undefined : () => act.run(() => skip(t - snap.now + 5)));
+  const about = LIVE ? "about " : "";
+  const proofHint = LIVE ? "Primus proves your account value now. It takes 10 to 30 seconds." : "Signs a proof of your account value now.";
   const minPassAt = c.startMs / 1000 + rules.minDuration;
   const finalAt = c.passClaimedAt + rules.disputeWindow;
 
@@ -73,7 +77,8 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
             end={c.state === "Failed" ? { point: trail.at(-1) ?? { t: nowMs, v: value }, kind: "breach" } : null} />
           </>
         )}
-        {!funded && <div className="sim">
+        {!funded && LIVE && <p className="sim__hint live-note">Your real Hyperliquid perp account, read every 10 seconds. A proof carries its own value.</p>}
+        {!funded && !LIVE && <div className="sim">
           <label htmlFor="sim" className="sim__label">
             Simulated account value <span className="sim__hint">On the demo chain there is no real Hyperliquid account, so set it here.</span>
           </label>
@@ -122,8 +127,8 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
         )}
 
         {step === 1 && (
-          <Action act={act} label={`Prove the start at ${fmt(value)}`}
-            hint="Signs a proof of your account value now. Floor and target are set from it."
+          <Action act={act} label={`Prove the start at ${about}${fmt(value)}`}
+            hint={`${proofHint} Floor and target are set from it.`}
             onClick={async () => send("trader", d.challenge, "Challenge", "start", [await proof()])} />
         )}
 
@@ -133,9 +138,9 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
 
         {step === 3 && (
           <>
-            {snap.now < minPassAt && <Clock label="A pass can be claimed in" until={minPassAt} now={snap.now} onSkip={() => act.run(() => skip(minPassAt - snap.now + 5))} />}
-            <Action act={act} label={`Claim the pass at ${fmt(value)}`} disabled={snap.now < minPassAt}
-              hint={`Needs at least ${Math.round(rules.minDuration / 86400)} day of trading.`}
+            {snap.now < minPassAt && <Clock label="A pass can be claimed in" until={minPassAt} now={snap.now} onSkip={skipTo(minPassAt)} />}
+            <Action act={act} label={`Claim the pass at ${about}${fmt(value)}`} disabled={snap.now < minPassAt}
+              hint={`Needs at least ${span(rules.minDuration)} of trading. ${LIVE ? proofHint : ""}`}
               onClick={async () => send("trader", d.challenge, "Challenge", "claimPass", [await proof()])} />
           </>
         )}
@@ -143,7 +148,7 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
         {step === 4 && (
           <>
             <p className="note">Any loss proven from before your pass can still overturn it until the window closes.</p>
-            <Clock label="Final in" until={finalAt} now={snap.now} onSkip={() => act.run(() => skip(finalAt - snap.now + 5))} />
+            <Clock label="Final in" until={finalAt} now={snap.now} onSkip={skipTo(finalAt)} />
             <Action act={act} label="Make the pass final" disabled={snap.now < finalAt}
               onClick={() => send("trader", d.challenge, "Challenge", "finalize", [trader])} />
           </>
@@ -153,9 +158,9 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
           <>
             {!v.approved ? (
               <>
-                <p className="note">Passed. Until deposits can be detected, a curator confirms each pass before capital moves.</p>
-                <Action act={act} label="Approve as curator (demo)" quiet
-                  onClick={() => send("desk", d.vault, "BondedVault", "approve", [trader, true])} />
+                <p className="note">Passed. Until deposits can be detected, a curator confirms each pass before capital moves.{isOperator ? "" : " Waiting for the curator."}</p>
+                {isOperator && <Action act={act} label={LIVE ? "Approve as curator" : "Approve as curator (demo)"} quiet
+                  onClick={() => send("desk", d.vault, "BondedVault", "approve", [trader, true])} />}
               </>
             ) : (
               <>
@@ -171,15 +176,15 @@ export function Trade({ d, desk }: { d: Deployment; desk: Desk }) {
           </>
         )}
 
-        {funded && <Funded d={d} desk={desk} act={act} />}
+        {funded && <Funded d={d} desk={desk} act={act} operator={isOperator} />}
 
-        <p className="wallet">Trader <code>{trader.slice(0, 6)}…{trader.slice(-4)}</code> holds ${usd(snap.balances.trader, 0)} test dollars</p>
+        <p className="wallet">{LIVE ? "Your wallet" : "Trader"} <code>{trader.slice(0, 6)}…{trader.slice(-4)}</code> holds ${usd(snap.balances.trader, 0)} test dollars</p>
       </aside>
     </div>
   );
 }
 
-function Funded({ d, desk, act }: { d: Deployment; desk: Desk; act: ReturnType<typeof useAction> }) {
+function Funded({ d, desk, act, operator }: { d: Deployment; desk: Desk; act: ReturnType<typeof useAction>; operator: boolean }) {
   const v = desk.snap!.vault;
   const amt = Number(v.run.amount) / 1e18, eq = Number(v.equity) / 1e18;
   const pnl = eq - amt;
@@ -192,11 +197,12 @@ function Funded({ d, desk, act }: { d: Deployment; desk: Desk; act: ReturnType<t
           ? `If you stop now you keep 70% of ${fmt(pnl)}, the vault 25%.`
           : `If you stop now your bond pays ${fmt(Math.min(-pnl, Number(v.run.bond) / 1e18))}${-pnl > Number(v.run.bond) / 1e18 ? ", backers the rest" : " and backers lose nothing"}.`}
       </p>
-      <div className="sim__row">
+      {operator && <div className="sim__row">
         <button className="btn btn--quiet" onClick={() => act.run(() => send("desk", d.venue, "DemoVenue", "setEquity", [accounts.trader.address, BigInt(Math.round(eq * 0.96 * 100)) * 10n ** 16n]))}>−4%</button>
         <span className="sim__hint">Demo venue equity</span>
         <button className="btn btn--quiet" onClick={() => act.run(() => send("desk", d.venue, "DemoVenue", "setEquity", [accounts.trader.address, BigInt(Math.round(eq * 1.04 * 100)) * 10n ** 16n]))}>+4%</button>
-      </div>
+      </div>}
+      {!operator && <p className="sim__hint">Funded capital sits in a demo venue. Its operator moves the equity.</p>}
       <Action act={act} label="Stop and settle" onClick={() => send("trader", d.vault, "BondedVault", "stop", [accounts.trader.address])} />
     </div>
   );

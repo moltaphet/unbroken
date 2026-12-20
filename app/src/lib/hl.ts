@@ -59,6 +59,12 @@ export async function account(user: string, period: Period): Promise<Account> {
   return { mode: m, points, outside, touchedZero: points.some((p) => p.v <= 0), transfers: ledger.length };
 }
 
+/** The perp account value right now: the number a proof of clearinghouseState reads. */
+export async function perpValue(user: string): Promise<number> {
+  const r = await info<{ marginSummary: { accountValue: string } }>({ type: "clearinghouseState", user: user.toLowerCase() });
+  return Number(r.marginSummary.accountValue);
+}
+
 /** First moment the series falls below `floor`, if it does. */
 export function firstBreach(points: Point[], floor: number): Point | null {
   return points.find((p) => p.v < floor) ?? null;

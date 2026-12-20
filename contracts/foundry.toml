@@ -6,7 +6,7 @@ solc_version = "0.8.30"
 evm_version = "shanghai"   # conservative for BNB Chain
 optimizer = true
 optimizer_runs = 200
-fs_permissions = [{ access = "write", path = "../app/public" }]
+fs_permissions = [{ access = "write", path = "../app/public" }, { access = "write", path = "../app/src/deployments" }]
 
 [fuzz]
 runs = 2000

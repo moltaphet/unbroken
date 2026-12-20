@@ -18,6 +18,16 @@ forge test
 | `test/RealHyperliquid.t.sol` | A **real** Primus attestation of the Hyperliquid request (HLP, 19 Dec 2026) passes `verify`, and fails for another account or an edited value. |
 | `test/Challenge.t.sol` | The flow and the attacks: copied proofs, other accounts, proofs from before the start or after the pass, late loss proofs. |
 
+## BNB Smart Chain testnet
+
+`script/Testnet.s.sol` deploys tUSD, `Challenge` (real Primus attestor, 15-minute minimum and dispute
+window), the demo venue and `BondedVault`. The wallet that runs it becomes treasury, curator and venue
+operator. Its key goes into forge's own hidden prompt:
+
+```bash
+forge script script/Testnet.s.sol --rpc-url https://bsc-testnet.nodereal.io/v1/e9a36765eb8a40b9bd12e680a1fd2bc5 --broadcast --interactives 1
+```
+
 ## Not proven yet
 
 - **The proven value is the perp account only.** `clearinghouseState.marginSummary.accountValue`

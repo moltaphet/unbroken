@@ -50,3 +50,31 @@ export async function demoAttestation(account: Address, value: string, timeMs: n
     signatures: [signature],
   };
 }
+
+/** Live: a real Primus attestation from /api/prove, bound to `recipient`. Takes 10 to 30 seconds. */
+export async function liveAttestation(account: Address, recipient: Address) {
+  const r = await fetch("/api/prove", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ account, recipient }),
+  });
+  const j = await r.json().catch(() => ({ error: `The proof service answered ${r.status}.` }));
+  if (!r.ok) throw new Error(j.error ?? `The proof service answered ${r.status}.`);
+  type Resolve = { keyName: string; parseType: string; parsePath: string };
+  return {
+    recipient: j.recipient as Address,
+    request: { url: j.request.url as string, header: j.request.header as string, method: j.request.method as string, body: j.request.body as string },
+    reponseResolve: (j.reponseResolve as Resolve[]).map((x) => ({ keyName: x.keyName, parseType: x.parseType, parsePath: x.parsePath })),
+    data: j.data as string,
+    attConditions: j.attConditions as string,
+    timestamp: BigInt(j.timestamp),
+    additionParams: j.additionParams as string,
+    attestors: (j.attestors as { attestorAddr: Address; url: string }[]).map((a) => ({ attestorAddr: a.attestorAddr, url: a.url })),
+    signatures: j.signatures as Hex[],
+  };
+}
+
+/** The value a live proof carries, in dollars. */
+export function proofValue(att: { data: string }): number {
+  return Number(/"accountValue":"(-?[\d.]+)"/.exec(att.data)?.[1] ?? NaN);
+}
