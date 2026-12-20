@@ -17,7 +17,6 @@ import {
 } from "viem";
 import { bscTestnet } from "viem/chains";
 import abis from "./abi.json";
-import code from "./bytecode.json";
 import "./styles.css";
 
 const PRIMUS: Address = "0x5Ed3176045F68617B0958a61ac1868875C98C14d";
@@ -25,7 +24,10 @@ const CONDITIONS =
   '[{"op":"REVEAL_STRING","field":"$.marginSummary.accountValue","reveal_id":"accountValue"},{"op":"REVEAL_STRING","field":"$.time","reveal_id":"time"}]';
 const PARAMS = '{"algorithmType":"proxytls"}';
 const abi = abis as unknown as Record<string, readonly unknown[]>;
-const bytecode = code as unknown as Record<string, Hex>;
+// Bytecode is written by `npm run abi` from contracts/out and not committed; a hosted build without it
+// still compiles, and this local page then says what to run.
+const found = import.meta.glob<{ default: Record<string, Hex> }>("./bytecode.json", { eager: true });
+const bytecode: Record<string, Hex> = Object.values(found)[0]?.default ?? {};
 
 type Eip1193 = {
   request(a: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -88,6 +90,7 @@ function Deploy() {
 
   async function deploy() {
     if (!me) return;
+    if (!bytecode.Challenge) return setError("No contract bytecode. Run `forge build` in contracts, then `npm run dev` again.");
     setBusy(true);
     setError("");
     setDone([]);
