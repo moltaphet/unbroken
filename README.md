@@ -15,13 +15,18 @@ Primus zkTLS, anyone can prove a loss, and the trader's own bond takes the first
 | `spike/hyperliquid/` | the Primus attestation test for the current design |
 | `spike/` | test for the abandoned Binance source |
 | `contracts/` | Solidity contracts: `AccountProof`, `Challenge`, `BondedVault` (Foundry) |
-| `app/` | web app: live Hyperliquid chart and a working demo of all three roles on a local chain |
+| `app/` | web app: live Hyperliquid chart and all three roles, on a local chain or BSC testnet |
+| `docs/submission/` | the submission PDF's source |
 
 ## Status
 
-Version 2 design (`docs/plan.html`). `AccountProof`, `Challenge` and `BondedVault` are written and tested (65 Foundry tests),
-not audited and not deployed. A real Primus attestation of the Hyperliquid request (19 Dec 2026, production
-attestor) passes `AccountProof.verify` unchanged; see `contracts/test/RealHyperliquid.t.sol`.
+Live on BNB Smart Chain testnet with test dollars: **https://unbroken-sigma.vercel.app**
+(Challenge `0xae63302419d2bc07D251055637e4DAf1F2Ebe783`, addresses in `app/src/deployments/97.json`).
+Proofs are real Primus attestations from the production attestor, made by the app's server function.
+65 Foundry tests; not audited. What is not proven yet is listed in `contracts/README.md`.
+
+Submission: `docs/Unbroken-Primus-Builder-Submission.pdf` (source `docs/submission/`, render with
+`node docs/submission/render.mjs`).
 
 ## License
 

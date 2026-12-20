@@ -51,4 +51,4 @@ forge script script/Testnet.s.sol --rpc-url https://bsc-testnet.nodereal.io/v1/e
 - Until Challenge can see deposits, each funding also needs a curator's approval.
 - The no-skill property is before trading costs; with 1% gap and 1% costs the plan's numbers
   show the vault losing about 0.17% on average.
-- Not audited. Not deployed.
+- Not audited. Deployed on BSC testnet only, with test dollars.
