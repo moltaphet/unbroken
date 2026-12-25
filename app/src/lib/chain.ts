@@ -7,6 +7,7 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
+  fallback,
   http,
   type Address,
   type Hex,
@@ -42,10 +43,16 @@ export type Deployment = {
 export const LIVE = import.meta.env.VITE_NETWORK === "bsc-testnet";
 const CHAIN = LIVE ? bscTestnet : foundry;
 // VITE_RPC lets a local rehearsal point the live build at a local chain with chain id 97.
-const RPC = import.meta.env.VITE_RPC ?? (LIVE ? "https://bsc-testnet.nodereal.io/v1/e9a36765eb8a40b9bd12e680a1fd2bc5" : "http://127.0.0.1:8545");
+// Free public RPCs run out of quota or time out, so a failed call moves on to the next one.
+const RPCS: string[] = import.meta.env.VITE_RPC
+  ? [import.meta.env.VITE_RPC]
+  : LIVE
+    ? ["https://97.rpc.thirdweb.com", "https://bsc-testnet-rpc.publicnode.com", "https://bsc-testnet.drpc.org", "https://bsc-testnet-dataseed.bnbchain.org"]
+    : ["http://127.0.0.1:8545"];
+const RPC = RPCS[0];
 export const EXPLORER = "https://testnet.bscscan.com";
 // Testnet: reads made together go out as one Multicall3 call, so public RPC rate limits hold.
-export const pub = createPublicClient({ chain: CHAIN, transport: http(RPC), batch: LIVE ? { multicall: { wait: 16 } } : undefined });
+export const pub = createPublicClient({ chain: CHAIN, transport: fallback(RPCS.map((u) => http(u, { timeout: 6_000, retryCount: 0 })), { retryCount: 2 }), batch: LIVE ? { multicall: { wait: 16 } } : undefined });
 
 // anvil accounts 0, 2, 3, 4 (account 1 is the demo attestor)
 const KEYS = {
