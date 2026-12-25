@@ -156,8 +156,10 @@ export function useDesk(d: Deployment | null, me = "") {
 
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, LIVE ? 10_000 : 3000);
-    return () => clearInterval(id);
+    const look = () => { if (!document.hidden) refresh(); };
+    const id = setInterval(look, LIVE ? 10_000 : 3000);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", look); };
   }, [refresh]);
 
   const setValue = useCallback((v: number) => {

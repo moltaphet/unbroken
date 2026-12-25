@@ -75,7 +75,7 @@ function Deploy() {
               chainName: "BNB Smart Chain Testnet",
               nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
               rpcUrls: [
-                "https://bsc-testnet.nodereal.io/v1/e9a36765eb8a40b9bd12e680a1fd2bc5",
+                "https://97.rpc.thirdweb.com",
               ],
               blockExplorerUrls: ["https://testnet.bscscan.com"],
             },
@@ -105,7 +105,7 @@ function Deploy() {
         chain: bscTestnet,
         transport: http(
           import.meta.env.VITE_DEPLOY_RPC ??
-            "https://bsc-testnet.nodereal.io/v1/e9a36765eb8a40b9bd12e680a1fd2bc5",
+            "https://97.rpc.thirdweb.com",
         ),
       });
       if ((await w.getChainId()) !== 97)

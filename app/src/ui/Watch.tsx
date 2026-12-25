@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { parseAbiItem, type Address } from "viem";
 import { LIVE, abi, accounts, pub, send, usd, type Deployment } from "../lib/chain";
 import { demoAttestation, liveAttestation, proofValue } from "../lib/attest";
@@ -86,42 +86,54 @@ function WatchLocal({ d, desk }: { d: Deployment; desk: Desk }) {
 
 type Row = { account: Address; state: string; startValue: number; value: number | null };
 
-/** Live: every account that opened a challenge, its real Hyperliquid value, and a real proof. */
+const RECENT_BLOCKS = 8_000; // about an hour
+
+/** Live: accounts that recently opened a challenge, the visitor's own, and any they add,
+ *  with each one's real Hyperliquid value, and a real proof. */
 function WatchLive({ d, desk }: { d: Deployment; desk: Desk }) {
   const me = accounts.watcher.address;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [extra, setExtra] = useState("");
   const [msg, setMsg] = useState("");
   const act = useAction(desk.refresh);
+  const scan = useRef({ next: 0, seen: new Set<string>() });
   const s = desk.snap;
   const floorOf = (r: Row) => r.startValue * (1 - (s?.rules.maxLossBps ?? 1000) / 1e4);
 
   const load = useCallback(async () => {
-    // Everyone who ever opened, from the deployment block on, in ranges the public RPC accepts.
+    // Free RPCs serve logs 1,000 blocks at a time, so read the recent past once, then only new blocks.
     const head = Number(await pub.getBlockNumber());
-    const from = Math.max(d.block ?? 0, head - 200_000);
-    const seen = new Set<string>();
-    for (let a = from; a <= head; a += 20_000) {
+    const sc = scan.current;
+    if (!sc.next) sc.next = Math.max(d.block ?? 0, head - RECENT_BLOCKS);
+    while (sc.next <= head) {
+      // One at a time: a burst of log reads gets the page rate-limited.
+      const to = Math.min(sc.next + 999, head);
       const logs = await pub.getLogs({
         address: d.challenge,
         event: parseAbiItem("event Opened(address indexed account, uint256 bond)"),
-        fromBlock: BigInt(a),
-        toBlock: BigInt(Math.min(a + 19_999, head)),
-      }).catch(() => []);
-      for (const l of logs) if (l.args.account) seen.add(l.args.account.toLowerCase());
+        fromBlock: BigInt(sc.next),
+        toBlock: BigInt(to),
+      }).catch(() => null);
+      if (!logs) break; // the next round starts again from the same block
+      for (const l of logs) if (l.args.account) sc.seen.add(l.args.account.toLowerCase());
+      sc.next = to + 1;
     }
-    if (/^0x[0-9a-fA-F]{40}$/.test(extra.trim())) seen.add(extra.trim().toLowerCase());
+    const seen = new Set(sc.seen);
+    // `me` is just "0x" until a wallet connects
+    for (const a of [me, extra.trim()]) if (/^0x[0-9a-fA-F]{40}$/.test(a)) seen.add(a.toLowerCase());
     const out: Row[] = [];
     for (const a of seen) {
       const r = (await pub.readContract({ address: d.challenge, abi: abi.Challenge as never, functionName: "runs" as never, args: [a] as never })) as unknown as readonly [number, bigint, bigint, bigint, bigint, bigint, bigint];
+      if (Number(r[0]) === 0 && a !== extra.trim().toLowerCase()) continue;
       out.push({ account: a as Address, state: STATES[Number(r[0])], startValue: Number(r[6]) / 1e6, value: await perpValue(a).catch(() => null) });
     }
-    setRows(out.sort((x, y) => Number(y.state === "Active") - Number(x.state === "Active")));
-  }, [d, extra]);
+    // An unfinished scan must not read as "nobody opened one".
+    if (out.length || sc.next > head) setRows(out.sort((x, y) => Number(y.state === "Active") - Number(x.state === "Active")));
+  }, [d, extra, me]);
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 30_000);
+    const id = setInterval(() => { if (!document.hidden) load(); }, 30_000);
     return () => clearInterval(id);
   }, [load]);
 
@@ -140,7 +152,8 @@ function WatchLive({ d, desk }: { d: Deployment; desk: Desk }) {
     <div className="panel panel--watch">
       <div className="panel__main">
         <p className="watch__intro">
-          Every account that opened a challenge on this deployment, with its real Hyperliquid perp value. If one drops
+          Accounts that opened a challenge in the last hour, and yours, with their real Hyperliquid perp value. Add
+          any other by its address. If one drops
           below its loss line, ask Primus for a proof of that moment and submit it: the challenge ends and you earn 10% of
           the bond. Proofs name the wallet that asked, so a copied proof pays nobody else.
         </p>
@@ -150,7 +163,7 @@ function WatchLive({ d, desk }: { d: Deployment; desk: Desk }) {
           </thead>
           <tbody>
             {rows === null && <tr><td colSpan={5} className="watchlist__empty">Reading the chain…</td></tr>}
-            {rows?.length === 0 && <tr><td colSpan={5} className="watchlist__empty">No one has opened a challenge yet. Open one from the Trade tab.</td></tr>}
+            {rows?.length === 0 && <tr><td colSpan={5} className="watchlist__empty">No challenge opened in the last hour. Open one from the Trade tab, or add an account to watch.</td></tr>}
             {rows?.map((r) => {
               const below = watching(r) && r.value !== null && r.value < floorOf(r);
               return (
